@@ -1,0 +1,2 @@
+import Redis from 'ioredis'; const redis=new Redis(process.env.REDIS_URL??'redis://localhost:6379',{lazyConnect:true});
+export async function rateLimit(req:any){const key=`rl:${req.ip??'unknown'}:${Math.floor(Date.now()/60000)}`;try{if(redis.status==='wait')await redis.connect();const count=await redis.incr(key);if(count===1)await redis.expire(key,60);return count<=Number(process.env.RATE_LIMIT_PER_MINUTE??120);}catch{return true;}}

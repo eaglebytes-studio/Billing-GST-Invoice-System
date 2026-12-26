@@ -1,0 +1,3 @@
+import { describe, expect, it } from 'vitest'; import { calculateTax, allocateFefo } from './index.js';
+describe('GST', () => { it('splits intra-state tax', () => expect(calculateTax([{sku:'A',quantity:2,unitPrice:100,gstRate:18}], '27','27')).toEqual({taxable:200,cgst:18,sgst:18,igst:0,total:236})); it('uses IGST inter-state',()=>expect(calculateTax([{sku:'A',quantity:1,unitPrice:100,gstRate:5}], '27','29').igst).toBe(5)); });
+describe('FEFO',()=>it('allocates earliest expiry first',()=>expect(allocateFefo([{id:'late',expiry:new Date('2027-12-01'),quantityOnHand:5},{id:'early',expiry:new Date('2027-01-01'),quantityOnHand:3}],4,new Date('2026-01-01')).map(x=>x.batchId)).toEqual(['early','late'])));

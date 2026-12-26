@@ -1,0 +1,5 @@
+-- Prisma creates the tables from schema.prisma. Enable RLS after migration and set app.tenant_id per request.
+DO $$ DECLARE t text; BEGIN FOR t IN SELECT unnest(ARRAY['branch','tenantmembership','product','batch','stockledger','customer','supplier','invoice','payment','idempotencykey','auditlog','notification']) LOOP EXECUTE format('ALTER TABLE "%s" ENABLE ROW LEVEL SECURITY', t); EXECUTE format('CREATE POLICY tenant_isolation ON "%s" USING (tenant_id = current_setting(''app.tenant_id'', true))', t); END LOOP; END $$;
+ALTER TABLE "IdempotencyKey" ADD COLUMN IF NOT EXISTS payload_hash text NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS "SessionToken" ("id" text PRIMARY KEY, "userId" text NOT NULL, "tenantId" text NOT NULL, "tokenHash" text NOT NULL UNIQUE, "expiresAt" timestamp(3) NOT NULL, "revokedAt" timestamp(3), "replacedById" text, "createdAt" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "SessionToken_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE);
+CREATE INDEX IF NOT EXISTS "SessionToken_userId_tenantId_idx" ON "SessionToken" ("userId","tenantId");

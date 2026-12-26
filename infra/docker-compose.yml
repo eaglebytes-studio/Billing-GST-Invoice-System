@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: {POSTGRES_DB: ledgerpulse, POSTGRES_USER: ledgerpulse, POSTGRES_PASSWORD: ledgerpulse}
+    ports: ['5432:5432']
+    healthcheck: {test: ['CMD-SHELL','pg_isready -U ledgerpulse -d ledgerpulse'], interval: 5s, timeout: 5s, retries: 10}
+  redis:
+    image: redis:7-alpine
+    ports: ['6379:6379']
+    healthcheck: {test: ['CMD','redis-cli','ping'], interval: 5s, timeout: 3s, retries: 10}
+  api:
+    build: {context: .., dockerfile: apps/api/Dockerfile}
+    environment: {DATABASE_URL: postgresql://ledgerpulse:ledgerpulse@postgres:5432/ledgerpulse, REDIS_URL: redis://redis:6379, PORT: '3001'}
+    ports: ['3001:3001']
+    depends_on: {postgres: {condition: service_healthy}, redis: {condition: service_healthy}}
+  worker:
+    build: {context: .., dockerfile: apps/worker/Dockerfile}
+    environment: {DATABASE_URL: postgresql://ledgerpulse:ledgerpulse@postgres:5432/ledgerpulse, REDIS_URL: redis://redis:6379}
+    depends_on: {postgres: {condition: service_healthy}, redis: {condition: service_healthy}}
