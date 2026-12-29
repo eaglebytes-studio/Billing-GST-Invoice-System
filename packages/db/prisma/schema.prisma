@@ -1,22 +1,280 @@
-generator client { provider = "prisma-client-js" }
-datasource db { provider = "postgresql" url = env("DATABASE_URL") }
-enum Role { OWNER INVENTORY_MANAGER CASHIER ACCOUNTANT }
-enum StockMovementType { PURCHASE_GRN SALE_INVOICE RETURN_CREDIT ADJUSTMENT EXPIRED_WRITEOFF }
-enum InvoiceStatus { ISSUED CANCELLED CREDITED }
-enum PaymentMethod { CASH UPI CARD BANK_CREDIT }
-model Tenant { id String @id @default(cuid()); gstin String? @unique; legalName String; stateCode String; address String; invoicePrefix String @default("LP"); financialYearStart Int @default(4); createdAt DateTime @default(now()); branches Branch[]; memberships TenantMembership[]; products Product[]; batches Batch[]; customers Customer[]; suppliers Supplier[]; invoices Invoice[]; idempotencyKeys IdempotencyKey[]; auditLogs AuditLog[]; notifications Notification[] }
-model Branch { id String @id @default(cuid()); tenantId String @map("tenant_id"); name String; address String; tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade); batches Batch[]; invoices Invoice[]; @@unique([tenantId,name]); @@index([tenantId]) }
-model User { id String @id @default(cuid()); email String @unique; passwordHash String; name String; verifiedAt DateTime?; memberships TenantMembership[]; auditLogs AuditLog[]; payments Payment[]; sessions SessionToken[] }
-model SessionToken { id String @id @default(cuid()); userId String; tenantId String; tokenHash String @unique; expiresAt DateTime; revokedAt DateTime?; replacedById String?; createdAt DateTime @default(now()); user User @relation(fields:[userId],references:[id],onDelete:Cascade); @@index([userId,tenantId]); @@index([expiresAt]) }
-model TenantMembership { id String @id @default(cuid()); tenantId String @map("tenant_id"); userId String; role Role; tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade); user User @relation(fields:[userId],references:[id],onDelete:Cascade); @@unique([tenantId,userId]); @@index([tenantId]) }
-model Product { id String @id @default(cuid()); tenantId String @map("tenant_id"); sku String; name String; hsnSac String; gstRate Int; unit String; reorderThreshold Int @default(0); tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade); batches Batch[]; invoiceItems InvoiceItem[]; @@unique([tenantId,sku]); @@index([tenantId]) }
-model Batch { id String @id @default(cuid()); tenantId String @map("tenant_id"); branchId String; productId String; batchNumber String; manufacturingDate DateTime; expiryDate DateTime; purchasePrice Decimal @db.Decimal(12,2); mrp Decimal @db.Decimal(12,2); sellingPrice Decimal @db.Decimal(12,2); quantityOnHand Int @default(0); reservedQuantity Int @default(0); tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade); branch Branch @relation(fields:[branchId],references:[id]); product Product @relation(fields:[productId],references:[id]); stockLedger StockLedger[]; @@unique([tenantId,branchId,productId,batchNumber]); @@index([tenantId,productId,expiryDate]) }
-model StockLedger { id String @id @default(cuid()); tenantId String @map("tenant_id"); batchId String; type StockMovementType; quantity Int; referenceId String?; reason String?; createdAt DateTime @default(now()); batch Batch @relation(fields:[batchId],references:[id]); @@index([tenantId,createdAt]) }
-model Customer { id String @id @default(cuid()); tenantId String @map("tenant_id"); name String; gstin String?; stateCode String; phone String?; tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade); invoices Invoice[]; @@index([tenantId]) }
-model Supplier { id String @id @default(cuid()); tenantId String @map("tenant_id"); name String; gstin String?; stateCode String; tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade); @@index([tenantId]) }
-model Invoice { id String @id @default(cuid()); tenantId String @map("tenant_id"); branchId String; customerId String; number String; financialYear String; status InvoiceStatus @default(ISSUED); subtotal Decimal @db.Decimal(12,2); cgst Decimal @db.Decimal(12,2) @default(0); sgst Decimal @db.Decimal(12,2) @default(0); igst Decimal @db.Decimal(12,2) @default(0); total Decimal @db.Decimal(12,2); pdfPath String?; createdAt DateTime @default(now()); tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade); branch Branch @relation(fields:[branchId],references:[id]); customer Customer @relation(fields:[customerId],references:[id]); items InvoiceItem[]; payments Payment[]; @@unique([tenantId,financialYear,number]); @@index([tenantId,createdAt]) }
-model InvoiceItem { id String @id @default(cuid()); invoiceId String; productId String; quantity Int; unitPrice Decimal @db.Decimal(12,2); gstRate Int; taxable Decimal @db.Decimal(12,2); invoice Invoice @relation(fields:[invoiceId],references:[id],onDelete:Cascade); product Product @relation(fields:[productId],references:[id]) }
-model Payment { id String @id @default(cuid()); tenantId String @map("tenant_id"); invoiceId String; recordedById String; amount Decimal @db.Decimal(12,2); method PaymentMethod; createdAt DateTime @default(now()); invoice Invoice @relation(fields:[invoiceId],references:[id]); recordedBy User @relation(fields:[recordedById],references:[id]); @@index([tenantId]) }
-model IdempotencyKey { id String @id @default(cuid()); tenantId String @map("tenant_id"); key String; endpoint String; payloadHash String @map("payload_hash"); responseJson Json; createdAt DateTime @default(now()); tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade); @@unique([tenantId,key,endpoint]) }
-model AuditLog { id String @id @default(cuid()); tenantId String @map("tenant_id"); actorId String?; action String; entityId String; beforeJson Json?; afterJson Json?; ip String?; requestId String; createdAt DateTime @default(now()); tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade); actor User? @relation(fields:[actorId],references:[id]); @@index([tenantId,createdAt]) }
-model Notification { id String @id @default(cuid()); tenantId String @map("tenant_id"); type String; title String; body String; readAt DateTime?; createdAt DateTime @default(now()); tenant Tenant @relation(fields:[tenantId],references:[id],onDelete:Cascade); @@index([tenantId,readAt]) }
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  INVENTORY_MANAGER
+  CASHIER
+  ACCOUNTANT
+}
+
+enum StockMovementType {
+  PURCHASE_GRN
+  SALE_INVOICE
+  RETURN_CREDIT
+  ADJUSTMENT
+  EXPIRED_WRITEOFF
+}
+
+enum InvoiceStatus {
+  ISSUED
+  CANCELLED
+  CREDITED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  CARD
+  BANK_CREDIT
+}
+
+model Tenant {
+  id                  String             @id @default(cuid())
+  gstin               String?            @unique
+  legalName           String
+  stateCode           String
+  address             String
+  invoicePrefix       String             @default("LP")
+  financialYearStart  Int                @default(4)
+  createdAt           DateTime           @default(now())
+  branches            Branch[]
+  memberships         TenantMembership[]
+  products            Product[]
+  batches             Batch[]
+  customers           Customer[]
+  suppliers           Supplier[]
+  invoices            Invoice[]
+  idempotencyKeys     IdempotencyKey[]
+  auditLogs           AuditLog[]
+  notifications       Notification[]
+}
+
+model Branch {
+  id        String    @id @default(cuid())
+  tenantId  String    @map("tenant_id")
+  name      String
+  address   String
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  batches   Batch[]
+  invoices  Invoice[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model User {
+  id           String             @id @default(cuid())
+  email        String             @unique
+  passwordHash String
+  name         String
+  verifiedAt   DateTime?
+  memberships  TenantMembership[]
+  auditLogs    AuditLog[]
+  payments     Payment[]
+  sessions     SessionToken[]
+}
+
+model SessionToken {
+  id           String    @id @default(cuid())
+  userId       String
+  tenantId     String
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  createdAt    DateTime  @default(now())
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, tenantId])
+  @@index([expiresAt])
+}
+
+model TenantMembership {
+  id       String @id @default(cuid())
+  tenantId String @map("tenant_id")
+  userId   String
+  role     Role
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+}
+
+model Product {
+  id               String        @id @default(cuid())
+  tenantId         String        @map("tenant_id")
+  sku              String
+  name             String
+  hsnSac           String
+  gstRate          Int
+  unit             String
+  reorderThreshold Int           @default(0)
+  tenant           Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  batches          Batch[]
+  invoiceItems     InvoiceItem[]
+
+  @@unique([tenantId, sku])
+  @@index([tenantId])
+}
+
+model Batch {
+  id                String        @id @default(cuid())
+  tenantId          String        @map("tenant_id")
+  branchId          String
+  productId         String
+  batchNumber       String
+  manufacturingDate DateTime
+  expiryDate        DateTime
+  purchasePrice     Decimal       @db.Decimal(12, 2)
+  mrp               Decimal       @db.Decimal(12, 2)
+  sellingPrice      Decimal       @db.Decimal(12, 2)
+  quantityOnHand    Int           @default(0)
+  reservedQuantity  Int           @default(0)
+  tenant            Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch            Branch        @relation(fields: [branchId], references: [id])
+  product           Product       @relation(fields: [productId], references: [id])
+  stockLedger       StockLedger[]
+
+  @@unique([tenantId, branchId, productId, batchNumber])
+  @@index([tenantId, productId, expiryDate])
+}
+
+model StockLedger {
+  id          String            @id @default(cuid())
+  tenantId    String            @map("tenant_id")
+  batchId     String
+  type        StockMovementType
+  quantity    Int
+  referenceId String?
+  reason      String?
+  createdAt   DateTime          @default(now())
+  batch       Batch             @relation(fields: [batchId], references: [id])
+
+  @@index([tenantId, createdAt])
+}
+
+model Customer {
+  id        String    @id @default(cuid())
+  tenantId  String    @map("tenant_id")
+  name      String
+  gstin     String?
+  stateCode String
+  phone     String?
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoices  Invoice[]
+
+  @@index([tenantId])
+}
+
+model Supplier {
+  id        String @id @default(cuid())
+  tenantId  String @map("tenant_id")
+  name      String
+  gstin     String?
+  stateCode String
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
+model Invoice {
+  id             String        @id @default(cuid())
+  tenantId       String        @map("tenant_id")
+  branchId       String
+  customerId     String
+  number         String
+  financialYear  String
+  status         InvoiceStatus @default(ISSUED)
+  subtotal       Decimal       @db.Decimal(12, 2)
+  cgst           Decimal       @db.Decimal(12, 2) @default(0)
+  sgst           Decimal       @db.Decimal(12, 2) @default(0)
+  igst           Decimal       @db.Decimal(12, 2) @default(0)
+  total          Decimal       @db.Decimal(12, 2)
+  pdfPath        String?
+  createdAt      DateTime      @default(now())
+  tenant         Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch         Branch        @relation(fields: [branchId], references: [id])
+  customer       Customer      @relation(fields: [customerId], references: [id])
+  items          InvoiceItem[]
+  payments       Payment[]
+
+  @@unique([tenantId, financialYear, number])
+  @@index([tenantId, createdAt])
+}
+
+model InvoiceItem {
+  id         String  @id @default(cuid())
+  invoiceId  String
+  productId  String
+  quantity   Int
+  unitPrice  Decimal @db.Decimal(12, 2)
+  gstRate    Int
+  taxable    Decimal @db.Decimal(12, 2)
+  invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  product    Product @relation(fields: [productId], references: [id])
+}
+
+model Payment {
+  id           String        @id @default(cuid())
+  tenantId     String        @map("tenant_id")
+  invoiceId    String
+  recordedById String
+  amount       Decimal       @db.Decimal(12, 2)
+  method       PaymentMethod
+  createdAt    DateTime      @default(now())
+  invoice      Invoice       @relation(fields: [invoiceId], references: [id])
+  recordedBy   User          @relation(fields: [recordedById], references: [id])
+
+  @@index([tenantId])
+}
+
+model IdempotencyKey {
+  id           String   @id @default(cuid())
+  tenantId     String   @map("tenant_id")
+  key          String
+  endpoint     String
+  payloadHash  String   @map("payload_hash")
+  responseJson Json
+  createdAt    DateTime @default(now())
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, key, endpoint])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  tenantId    String   @map("tenant_id")
+  actorId     String?
+  action      String
+  entityId    String
+  beforeJson  Json?
+  afterJson   Json?
+  ip          String?
+  requestId   String
+  createdAt   DateTime @default(now())
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  actor       User?    @relation(fields: [actorId], references: [id])
+
+  @@index([tenantId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  type      String
+  title     String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, readAt])
+}
