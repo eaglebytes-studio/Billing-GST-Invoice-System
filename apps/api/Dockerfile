@@ -7,4 +7,4 @@ WORKDIR /app
 COPY --from=build /app .
 RUN corepack enable
 EXPOSE 3001
-CMD ["sh","-c","corepack pnpm --filter @ledgerpulse/db migrate && corepack pnpm --filter @ledgerpulse/db seed && corepack pnpm --filter @ledgerpulse/api start"]
+CMD ["sh","-c","corepack pnpm --filter @ledgerpulse/db exec prisma db push --accept-data-loss && corepack pnpm --filter @ledgerpulse/db seed && corepack pnpm --filter @ledgerpulse/api start"]
