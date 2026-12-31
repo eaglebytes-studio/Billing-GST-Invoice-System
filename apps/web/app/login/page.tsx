@@ -124,6 +124,9 @@ export default function Login() {
             Your session is protected. Contact your workspace administrator if
             you need access.
           </p>
+          <p className="auth-footer">
+            New to LedgerPulse? <Link href="/signup">Create your workspace</Link>
+          </p>
         </div>
       </section>
     </main>
